@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.crops import router as crop_router
 from app.api.v1.farms import router as farm_router
 from app.api.v1.farmers import router as farmer_router
+from app.api.v1.dashboard import router as dashboard_router
 app = FastAPI(
     title="AgriSmart API",
     description="Smart Agriculture Management System",
@@ -31,6 +32,7 @@ app.include_router(
 app.include_router(farmer_router)
 app.include_router(farm_router)
 app.include_router(crop_router)
+app.include_router(dashboard_router)
 @app.get("/")
 def home():
     return {
