@@ -1,11 +1,11 @@
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, EmailStr
 
 
 class FarmerCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=100)
     phone: str = Field(min_length=10, max_length=15)
-    email: str | None = None
+    email: EmailStr | None = None
     village: str | None = None
     district: str | None = None
     state: str | None = None
@@ -14,7 +14,7 @@ class FarmerCreate(BaseModel):
 class FarmerUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=100)
     phone: str | None = Field(default=None, min_length=10, max_length=15)
-    email: str | None = None
+    email: EmailStr | None = None
     village: str | None = None
     district: str | None = None
     state: str | None = None

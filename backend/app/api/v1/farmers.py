@@ -1,7 +1,6 @@
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError
 
 from app.database.session import get_db
 from app.models.farmer import Farmer
@@ -12,47 +11,64 @@ from app.schemas.farmer import (
 )
 
 router = APIRouter(
-    prefix="/farmers",
+    prefix="/api/v1/farmers",
     tags=["Farmer Management"]
 )
 
 
-# CREATE - Register Farmer
-@router.post("/", response_model=FarmerResponse, status_code=201)
+# CREATE FARMER
+@router.post(
+    "/",
+    response_model=FarmerResponse,
+    status_code=status.HTTP_201_CREATED
+)
 def create_farmer(
     farmer_data: FarmerCreate,
     db: Session = Depends(get_db)
 ):
-    farmer = Farmer(**farmer_data.model_dump())
+    existing_phone = db.query(Farmer).filter(
+        Farmer.phone == farmer_data.phone
+    ).first()
 
-    try:
-        db.add(farmer)
-        db.commit()
-        db.refresh(farmer)
-        return farmer
-    except IntegrityError:
-        db.rollback()
+    if existing_phone:
         raise HTTPException(
             status_code=409,
-            detail="Phone number or email already exists"
+            detail="Phone number already registered"
         )
 
+    if farmer_data.email:
+        existing_email = db.query(Farmer).filter(
+            Farmer.email == farmer_data.email
+        ).first()
 
-# READ - Get All Farmers
+        if existing_email:
+            raise HTTPException(
+                status_code=409,
+                detail="Email already registered"
+            )
+
+    new_farmer = Farmer(**farmer_data.model_dump())
+
+    db.add(new_farmer)
+    db.commit()
+    db.refresh(new_farmer)
+
+    return new_farmer
+
+
+# GET ALL FARMERS
 @router.get("/", response_model=list[FarmerResponse])
-def get_farmers(db: Session = Depends(get_db)):
-    return db.query(Farmer).order_by(Farmer.id).all()
+def get_all_farmers(db: Session = Depends(get_db)):
+    return db.query(Farmer).all()
 
 
-# READ - Get Farmer By ID
+# GET FARMER BY ID
 @router.get("/{farmer_id}", response_model=FarmerResponse)
 def get_farmer(
     farmer_id: int,
     db: Session = Depends(get_db)
 ):
-    farmer = db.query(Farmer).filter(
-        Farmer.id == farmer_id
-    ).first()
+    farmer = db.get(Farmer, farmer_id)
 
     if not farmer:
         raise HTTPException(
@@ -63,16 +79,14 @@ def get_farmer(
     return farmer
 
 
-# UPDATE - Update Farmer
+# UPDATE FARMER
 @router.put("/{farmer_id}", response_model=FarmerResponse)
 def update_farmer(
     farmer_id: int,
     farmer_data: FarmerUpdate,
     db: Session = Depends(get_db)
 ):
-    farmer = db.query(Farmer).filter(
-        Farmer.id == farmer_id
-    ).first()
+    farmer = db.get(Farmer, farmer_id)
 
     if not farmer:
         raise HTTPException(
@@ -80,40 +94,49 @@ def update_farmer(
             detail="Farmer not found"
         )
 
-    update_data = farmer_data.model_dump(exclude_unset=True)
+    updates = farmer_data.model_dump(exclude_unset=True)
 
-    if any(update_data.get(field) is None
-           for field in ("full_name", "phone")
-           if field in update_data):
-        raise HTTPException(
-            status_code=422,
-            detail="Full name and phone cannot be null"
-        )
+    if "phone" in updates and updates["phone"] != farmer.phone:
+        duplicate = db.query(Farmer).filter(
+            Farmer.phone == updates["phone"],
+            Farmer.id != farmer_id
+        ).first()
 
-    for key, value in update_data.items():
+        if duplicate:
+            raise HTTPException(
+                status_code=409,
+                detail="Phone number already registered"
+            )
+
+    if "email" in updates and updates["email"] != farmer.email:
+        if updates["email"] is not None:
+            duplicate = db.query(Farmer).filter(
+                Farmer.email == updates["email"],
+                Farmer.id != farmer_id
+            ).first()
+
+            if duplicate:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Email already registered"
+                )
+
+    for key, value in updates.items():
         setattr(farmer, key, value)
 
-    try:
-        db.commit()
-        db.refresh(farmer)
-        return farmer
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail="Phone number or email already exists"
-        )
+    db.commit()
+    db.refresh(farmer)
+
+    return farmer
 
 
-# DELETE - Delete Farmer
+# DELETE FARMER
 @router.delete("/{farmer_id}")
 def delete_farmer(
     farmer_id: int,
     db: Session = Depends(get_db)
 ):
-    farmer = db.query(Farmer).filter(
-        Farmer.id == farmer_id
-    ).first()
+    farmer = db.get(Farmer, farmer_id)
 
     if not farmer:
         raise HTTPException(
@@ -124,7 +147,4 @@ def delete_farmer(
     db.delete(farmer)
     db.commit()
 
-    return {
-        "message": "Farmer deleted successfully",
-        "farmer_id": farmer_id
-    }
+    return {"message": "Farmer deleted successfully"}
