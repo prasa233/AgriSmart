@@ -1,4 +1,4 @@
-
+from app.api.v1.auth import router as auth_router
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.crops import router as crop_router
@@ -33,6 +33,7 @@ app.include_router(farmer_router)
 app.include_router(farm_router)
 app.include_router(crop_router)
 app.include_router(dashboard_router)
+app.include_router(auth_router)
 @app.get("/")
 def home():
     return {

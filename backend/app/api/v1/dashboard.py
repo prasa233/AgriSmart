@@ -1,7 +1,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
-
+from app.core.dependencies import get_current_farmer
 from app.database.session import get_db
 from app.models.farmer import Farmer
 from app.models.farm import Farm
@@ -12,11 +12,14 @@ router = APIRouter(
 )
 
 
-@router.get("/farmers/{farmer_id}/dashboard")
-def get_farmer_dashboard(
-    farmer_id: int,
+
+@router.get("/farmers/me/dashboard")
+def get_my_dashboard(
+    current_farmer: Farmer = Depends(get_current_farmer),
     db: Session = Depends(get_db)
 ):
+    
+
     farmer = (
         db.query(Farmer)
         .options(
